@@ -1,21 +1,25 @@
 const os = require('os');
-const { exec } = require('child_process');
+
+function getCPUUsage() {
+  const cpus = os.cpus();
+  let idle = 0;
+  let total = 0;
+
+  cpus.forEach(cpu => {
+    for (type in cpu.times) {
+      total += cpu.times[type];
+    }
+    idle += cpu.times.idle;
+  });
+
+  return 100 - ~~((idle / total) * 100);
+}
 
 setInterval(() => {
-  const cpus = os.cpus();
-  const usage = cpus.reduce((acc, cpu) => {
-    const total = Object.values(cpu.times).reduce((t, n) => t + n, 0);
-    const idle = cpu.times.idle;
-    return acc + (1 - idle / total);
-  }, 0) / cpus.length;
-
-  const percent = Math.round(usage * 100);
-  console.log(`CPU Usage: ${percent}%`);
-
-  if (percent > 70) {
-    console.log('⚠️ High CPU usage. Restarting app...');
-    exec('pm2 restart app', (err) => {
-      if (err) console.error('Failed to restart server:', err);
-    });
+  const usage = getCPUUsage();
+  console.log(`CPU Usage: ${usage}%`);
+  if (usage > 70) {
+    console.log('CPU usage above 70%! Restarting server...');
+    process.exit(1);
   }
 }, 5000);
